@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mənim TV-m</title>
+<style>
+:root{color-scheme:light dark;--bg:#eef2f5;--fg:#14232e;--card:#fff;--on:#0b6e75}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1a22;--fg:#e4edf2;--card:#1a2a35;--on:#2a8f96}}
+body{margin:0 auto;max-width:760px;padding:12px;background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif}
+h1{font-size:1.3rem}
+video{width:100%;aspect-ratio:16/9;background:#000;position:sticky;top:0}
+input,button{font:inherit;color:inherit;background:var(--card);border:0;border-radius:6px;padding:12px;width:100%;box-sizing:border-box;margin-top:6px;text-align:left}
+button[aria-current="true"]{background:var(--on);color:#fff}
+</style>
+</head>
+<body>
+<h1>Mənim TV-m</h1>
+<video id="v" controls playsinline></video>
+<p id="msg" role="status">Kanallar yüklənir…</p>
+<input id="q" type="search" placeholder="Kanal axtar" aria-label="Kanal axtar">
+<div id="list"></div>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js"></script>
+<script>
+const v=document.getElementById('v'),msg=document.getElementById('msg'),list=document.getElementById('list');
+let hls;
+const fail=()=>msg.textContent='Bu kanal açılmadı. Linki yoxla və ya başqa kanal seç.';
+v.addEventListener('error',fail);
+function play(url,name,btn){
+  if(hls){hls.destroy();hls=null}
+  list.querySelectorAll('button').forEach(b=>b.removeAttribute('aria-current'));
+  btn.setAttribute('aria-current','true');
+  msg.textContent=name;
+  if(window.Hls&&Hls.isSupported()&&url.includes('.m3u8')){
+    hls=new Hls();
+    hls.on(Hls.Events.ERROR,(e,d)=>{if(d.fatal)fail()});
+    hls.loadSource(url);hls.attachMedia(v);
+  }else v.src=url;
+  v.play().catch(()=>{});
+}
+fetch('playlist.m3u',{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.text()}).then(text=>{
+  let name='';
+  for(const line of text.split(/\r?\n/).map(s=>s.trim())){
+    if(line.startsWith('#EXTINF'))name=line.slice(line.lastIndexOf(',')+1).trim();
+    else if(line&&!line.startsWith('#')){
+      const b=document.createElement('button'),n=name||'Adsız kanal';
+      b.textContent=n;
+      b.onclick=()=>play(line,n,b);
+      list.append(b);name='';
+    }
+  }
+  msg.textContent=list.children.length?'Kanal seç':'playlist.m3u boşdur. Kanal əlavə et.';
+}).catch(()=>msg.textContent='playlist.m3u tapılmadı. Onu index.html ilə eyni qovluğa qoy.');
+document.getElementById('q').oninput=e=>{
+  const s=e.target.value.toLocaleLowerCase('az');
+  for(const b of list.children)b.hidden=!b.textContent.toLocaleLowerCase('az').includes(s);
+};
+</script>
+</body>
+</html>
